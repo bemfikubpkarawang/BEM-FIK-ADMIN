@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>Admin BEM FIK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loginView" class="login-page">
+    <div class="login-card">
+      <div class="brand-mark">FIK</div>
+      <span class="eyebrow">BEM FIK • ADMIN</span>
+      <h1>Kelola website<br>lebih mudah.</h1>
+      <p class="muted">Masuk untuk mengelola program kerja, berita, dan galeri tanpa membuka kode website utama.</p>
+      <form id="loginForm">
+        <label for="password">Password admin</label>
+        <div class="password-wrap">
+          <input id="password" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+          <button type="button" id="togglePassword" class="icon-btn" aria-label="Tampilkan password">👁</button>
+        </div>
+        <button class="primary wide" type="submit">Masuk ke Admin</button>
+        <div id="loginMsg" class="msg"></div>
+      </form>
+    </div>
+    <div class="login-note">Panel privat • hanya untuk pengelola BEM FIK</div>
+  </div>
+
+  <div id="appView" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="side-brand">
+        <div class="brand-mark small">FIK</div>
+        <div><strong>Admin BEM FIK</strong><span>Content Manager</span></div>
+      </div>
+      <nav>
+        <button class="nav-item active" data-tab="dashboard"><span>⌂</span>Dashboard</button>
+        <button class="nav-item" data-tab="proker"><span>▣</span>Program Kerja</button>
+        <button class="nav-item" data-tab="informasi"><span>▤</span>Berita & Informasi</button>
+        <button class="nav-item" data-tab="galeri"><span>▧</span>Galeri</button>
+      </nav>
+      <div class="side-bottom">
+        <a href="https://bem-fik.vercel.app" target="_blank" rel="noreferrer" class="site-link">↗ Lihat website</a>
+        <button id="logoutBtn" class="logout">Keluar</button>
+      </div>
+    </aside>
+
+    <div class="main-shell">
+      <header class="topbar">
+        <div>
+          <button id="mobileMenu" class="icon-btn mobile-only">☰</button>
+          <span class="eyebrow" id="pageEyebrow">DASHBOARD</span>
+          <h2 id="pageTitle">Dashboard</h2>
+        </div>
+        <div class="top-actions"><span class="status-dot"></span> Terhubung ke data website</div>
+      </header>
+
+      <main class="content">
+        <div id="globalMsg" class="msg global"></div>
+
+        <section id="dashboardTab" class="tab-panel">
+          <div class="welcome">
+            <div><span class="eyebrow">BEM FIK</span><h1>Selamat datang 👋</h1><p>Kelola konten website dari satu tempat. Perubahan akan disimpan ke repository website utama.</p></div>
+            <a class="primary" href="https://bem-fik.vercel.app" target="_blank" rel="noreferrer">Buka Website ↗</a>
+          </div>
+          <div class="stats-grid">
+            <button class="stat-card" data-go="proker"><span>Program Kerja</span><strong id="statProker">—</strong><small>kelola proker & status</small></button>
+            <button class="stat-card" data-go="informasi"><span>Berita & Informasi</span><strong id="statInformasi">—</strong><small>publikasi konten</small></button>
+            <button class="stat-card" data-go="galeri"><span>Galeri</span><strong id="statGaleri">—</strong><small>dokumentasi kegiatan</small></button>
+          </div>
+          <div class="panel-card quick-card"><div><h3>Alur perubahan</h3><p>Admin → GitHub → Vercel → website BEM FIK. Kamu tidak perlu mengedit JSON secara manual.</p></div><div class="flow"><b>1</b><span>Ubah data</span><i>→</i><b>2</b><span>Simpan</span><i>→</i><b>3</b><span>Deploy otomatis</span></div></div>
+        </section>
+
+        <section id="prokerTab" class="tab-panel" hidden></section>
+        <section id="informasiTab" class="tab-panel" hidden></section>
+        <section id="galeriTab" class="tab-panel" hidden></section>
+      </main>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
