@@ -1226,117 +1226,101 @@ function openForm(
     // GALERI FORM
     // ==================================================
 
-    if (type === "galeri") {
+if (type === "galeri") {
 
-        body = `
-            ${input(
-                "Judul",
-                "judul",
-                x.judul
-            )}
+    body = `
+        ${input(
+            "Judul",
+            "judul",
+            x.judul
+        )}
 
-            ${select(
-                "Kategori",
-                "kategori",
-                x.kategori ||
-                "Kegiatan",
-                [
-                    [
-                        "Kegiatan",
-                        "Kegiatan"
-                    ],
-                    [
-                        "Dokumentasi",
-                        "Dokumentasi"
-                    ],
-                    [
-                        "POM",
-                        "POM"
-                    ],
-                    [
-                        "PKKMB",
-                        "PKKMB"
-                    ],
-                    [
-                        "Lainnya",
-                        "Lainnya"
-                    ]
-                ]
-            )}
+        ${select(
+            "Kategori",
+            "kategori",
+            x.kategori || "Kegiatan",
+            [
+                ["Kegiatan", "Kegiatan"],
+                ["Dokumentasi", "Dokumentasi"],
+                ["POM", "POM"],
+                ["PKKMB", "PKKMB"],
+                ["Lainnya", "Lainnya"]
+            ]
+        )}
 
-            ${input(
-                "Tanggal",
-                "tanggal",
-                x.tanggal ||
-                new Date()
-                    .toISOString()
-                    .slice(0, 10),
-                false,
-                "date"
-            )}
+        ${input(
+            "Tanggal",
+            "tanggal",
+            x.tanggal ||
+            new Date()
+                .toISOString()
+                .slice(0, 10),
+            false,
+            "date"
+        )}
 
-            ${uploadField(
-                "thumbnail",
-                "Foto Sampul Galeri",
-                x.thumbnail || "",
-                "Opsional. Jika kosong, foto pertama akan digunakan sebagai sampul."
-            )}
+        ${uploadField(
+            "thumbnail",
+            "Foto Sampul Galeri",
+            x.thumbnail || "",
+            "Opsional. Jika kosong, foto pertama otomatis menjadi sampul."
+        )}
 
-            <div class="field full">
+        <div class="field full">
 
-                <label>
-                    Foto Galeri
-                </label>
+            <label>
+                Foto Galeri
+            </label>
 
-                <input
-                    id="file_galeri"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                >
+            <input
+                id="file_galeri"
+                type="file"
+                accept="image/*"
+                multiple
+            >
 
-                <small class="muted">
-                    Pilih banyak foto sekaligus.
-                    Jumlah foto tidak dibatasi.
-                    Maksimal 5 MB per foto.
-                </small>
+            <small class="muted">
+                Pilih banyak foto sekaligus.
+                Jumlah foto tidak dibatasi.
+                Maksimal 5 MB per foto.
+            </small>
 
-                <div
-                    id="galleryPreview"
-                    class="gallery-upload-preview"
-                ></div>
+            <div
+                id="galleryPreview"
+                class="gallery-upload-preview"
+            ></div>
 
-            </div>
+        </div>
 
-            <div class="field full">
+        <div class="field full">
 
-                <label>
-                    Path / URL Foto
-                </label>
+            <label>
+                Path / URL Foto
+            </label>
 
-                <textarea
-                    id="f_gambar"
-                    placeholder="Satu path/URL per baris"
-                >${esc(
-                    Array.isArray(x.gambar)
-                        ? x.gambar.join("\n")
-                        : ""
-                )}</textarea>
+            <textarea
+                id="f_gambar"
+                placeholder="Satu path/URL per baris"
+            >${esc(
+                Array.isArray(x.gambar)
+                    ? x.gambar.join("\n")
+                    : ""
+            )}</textarea>
 
-                <small class="muted">
-                    Foto yang berhasil diupload
-                    akan otomatis ditambahkan ke daftar.
-                </small>
+            <small class="muted">
+                Foto yang berhasil diupload
+                akan otomatis masuk ke daftar.
+            </small>
 
-            </div>
+        </div>
 
-            ${textarea(
-                "Deskripsi",
-                "deskripsi",
-                x.deskripsi
-            )}
-        `;
-    }
+        ${textarea(
+            "Deskripsi",
+            "deskripsi",
+            x.deskripsi
+        )}
+    `;
+}
 
 
     // ==================================================
@@ -1777,43 +1761,50 @@ function closeModal() {
 // ==================================================
 
 async function uploadImage(key) {
-
-    const file =
-        $("#file_" + key)
-            ?.files?.[0];
+    const file = $("#file_" + key)?.files?.[0];
 
     if (!file) {
-        return msg(
-            "Pilih gambar dulu."
+        return msg("Pilih gambar dulu.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        return msg("Ukuran gambar maksimal 5 MB.");
+    }
+
+    try {
+        msg("Mengupload gambar...");
+
+        const path = await uploadSingleImage(file);
+
+        const field = $("#f_" + key);
+
+        if (field) {
+            field.value = path;
+        }
+
+        msg("Gambar berhasil diupload.", true);
+
+    } catch (e) {
+        msg(e.message);
+    }
+}
+
+
+async function uploadSingleImage(file) {
+    if (file.size > 5 * 1024 * 1024) {
+        throw new Error(
+            `Ukuran ${file.name} lebih dari 5 MB.`
         );
     }
 
-
-    if (
-        file.size >
-        5 * 1024 * 1024
-    ) {
-        return msg(
-            "Ukuran gambar maksimal 5 MB."
-        );
-    }
-
-
-    const extension =
+    const ext =
         (
-            file.name
-                .split(".")
-                .pop() ||
-            "jpg"
+            file.name.split(".").pop() || "jpg"
         )
             .toLowerCase()
-            .replace(
-                /[^a-z0-9]/g,
-                ""
-            );
+            .replace(/[^a-z0-9]/g, "");
 
-
-    const safeName =
+    const safe =
         slugify(
             file.name.replace(
                 /\.[^.]+$/,
@@ -1821,26 +1812,17 @@ async function uploadImage(key) {
             )
         ) || "gambar";
 
-
     const path =
-        `assets/images/admin/${Date.now()}-${safeName}.${extension}`;
+        `assets/images/admin/${Date.now()}-${Math.random()
+            .toString(36)
+            .slice(2, 8)}-${safe}.${ext}`;
 
+    const reader = new FileReader();
 
-    const reader =
-        new FileReader();
-
-
-    reader.onload = async () => {
-
-        try {
-
-            msg(
-                "Mengupload gambar..."
-            );
-
-
-            const response =
-                await api(
+    return new Promise((resolve, reject) => {
+        reader.onload = async () => {
+            try {
+                const d = await api(
                     "/api/upload",
                     {
                         method: "POST",
@@ -1852,40 +1834,90 @@ async function uploadImage(key) {
 
                         body: JSON.stringify({
                             path,
-                            content:
-                                reader.result,
+                            content: reader.result,
                             mime: file.type
                         })
                     }
                 );
 
+                resolve(d.path);
 
-            const field =
-                $("#f_" + key);
-
-            if (field) {
-                field.value =
-                    response.path;
+            } catch (e) {
+                reject(e);
             }
+        };
 
-
-            msg(
-                "Gambar berhasil diupload.",
-                true
+        reader.onerror = () => {
+            reject(
+                new Error(
+                    `Gagal membaca ${file.name}.`
+                )
             );
+        };
 
-        } catch (error) {
-
-            msg(
-                error.message
-            );
-        }
-    };
-
-
-    reader.readAsDataURL(file);
+        reader.readAsDataURL(file);
+    });
 }
 
+
+async function uploadGalleryImages() {
+    const input = $("#file_gambar");
+
+    if (!input || !input.files.length) {
+        return msg("Pilih foto galeri dulu.");
+    }
+
+    const files = Array.from(input.files);
+
+    const field = $("#f_gambar");
+
+    if (!field) {
+        return msg("Kolom foto galeri tidak ditemukan.");
+    }
+
+    const existing = field.value
+        .split("\n")
+        .map(s => s.trim())
+        .filter(Boolean);
+
+    const uploaded = [];
+
+    try {
+        msg(
+            `Mengupload ${files.length} foto...`
+        );
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+
+            msg(
+                `Mengupload foto ${i + 1} dari ${files.length}...`
+            );
+
+            const path =
+                await uploadSingleImage(file);
+
+            uploaded.push(path);
+        }
+
+        const allImages = [
+            ...existing,
+            ...uploaded
+        ];
+
+        field.value = allImages.join("\n");
+
+        input.value = "";
+
+        msg(
+            `${uploaded.length} foto berhasil diupload.`,
+            true
+        );
+
+    } catch (e) {
+        msg(e.message);
+    }
+}
 
 // ==================================================
 // SAVE ITEM
@@ -2042,53 +2074,44 @@ async function saveItem(type) {
     }
 
 
-    // ==================================================
-    // GALERI
-    // ==================================================
+// ==================================================
+// GALERI
+// ==================================================
 
-    if (type === "galeri") {
+if (type === "galeri") {
 
-        const galleryPaths =
-            val("gambar")
-                .split("\n")
-                .map(path =>
-                    path.trim()
-                )
-                .filter(Boolean);
+    const galleryPaths =
+        val("gambar")
+            .split("\n")
+            .map(path => path.trim())
+            .filter(Boolean);
 
+    const thumbnail =
+        val("thumbnail").trim();
 
-        Object.assign(item, {
+    Object.assign(item, {
 
-            judul:
-                val("judul"),
+        judul:
+            val("judul").trim(),
 
-            kategori:
-                val("kategori"),
+        kategori:
+            val("kategori"),
 
-            tanggal:
-                val("tanggal"),
+        tanggal:
+            val("tanggal"),
 
-            thumbnail:
-                val("thumbnail"),
+        thumbnail:
+            thumbnail ||
+            galleryPaths[0] ||
+            "",
 
-            gambar:
-                galleryPaths,
+        gambar:
+            galleryPaths,
 
-            deskripsi:
-                val("deskripsi")
-        });
-
-
-        // Jika thumbnail kosong,
-        // gunakan foto pertama.
-        if (
-            !item.thumbnail &&
-            item.gambar.length
-        ) {
-            item.thumbnail =
-                item.gambar[0];
-        }
-    }
+        deskripsi:
+            val("deskripsi")
+    });
+}
 
 
     // ==================================================
