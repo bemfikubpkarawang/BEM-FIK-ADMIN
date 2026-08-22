@@ -27,6 +27,24 @@ const esc = s =>
         }[m])
     );
 
+    function imageUrl(path) {
+    if (!path) {
+        return "";
+    }
+
+    if (
+        path.startsWith("http://") ||
+        path.startsWith("https://") ||
+        path.startsWith("data:")
+    ) {
+        return path;
+    }
+
+    const cleanPath = path.replace(/^\/+/, "");
+
+    return `https://raw.githubusercontent.com/bemfikubpkarawang/BEM-FIK/main/${cleanPath}`;
+}
+
 const slugify = s =>
     String(s || "")
         .toLowerCase()
@@ -613,7 +631,7 @@ function card(type, x, index) {
                             <img
                                 class="thumb"
                                 src="${esc(
-                                    x.thumbnail
+                                    imageUrl(x.thumbnail)
                                 )}"
                                 onerror="
                                     this.style.display='none'
@@ -676,7 +694,7 @@ function card(type, x, index) {
                         <img
                             class="thumb"
                             src="${esc(
-                                x.thumbnail
+                                imageUrl(x.thumbnail)
                             )}"
                             onerror="
                                 this.style.display='none'
