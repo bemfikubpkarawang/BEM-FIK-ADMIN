@@ -19,98 +19,101 @@ const token = () => {
     return process.env.GITHUB_TOKEN;
 };
 
+
+// ==================================================
+// GITHUB API
+// ==================================================
+
 async function gh(path, options = {}) {
-    const r = await fetch(`https://api.github.com${path}`, {
-        ...options,
+    const response = await fetch(
+        `https://api.github.com${path}`,
+        {
+            ...options,
 
-        headers: {
-            Authorization: `Bearer ${token()}`,
-            Accept: "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json",
-            ...(options.headers || {})
+            headers: {
+                Authorization: `Bearer ${token()}`,
+                Accept: "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "Content-Type": "application/json",
+                ...(options.headers || {})
+            }
         }
-    });
+    );
 
-    const d = await r.json();
-
-    if (!r.ok) {
-        throw new Error(d.message || "GitHub API error");
-    }
-
-    return d;
-}
-
-module.exports = async (req, res) => {
-    // Cek login
-    if (!valid(req)) {
-        return res.status(401).json({
-            error: "Belum login."
-        });
-    }
-
-    // Ambil type dari URL atau body
-    const type = req.query?.type || req.body?.type;
-
-    // Cek jenis data
-    if (!ALLOWED[type]) {
-        return res.status(400).json({
-            error: "Jenis data tidak valid."
-        });
-    }
-
-    // Cek GitHub Token
-    if (!token()) {
-        return res.status(500).json({
-            error: "GITHUB_TOKEN belum diatur di Vercel."
-        });
-    }
+    let data = {};
 
     try {
-        const path = ALLOWED[type];
+        data = await response.json();
+    } catch {
+        data = {};
+    }
 
-        // Ambil file dari GitHub
-        const file = await gh(
-            `/repos/${owner()}/${repo()}/contents/${path}?ref=main`
+    if (!response.ok) {
+        const error = new Error(
+            data.message || "GitHub API error"
         );
 
-        // =========================
-        // GET DATA
-        // =========================
-        if (req.method === "GET") {
-            const text = Buffer
-                .from(file.content.replace(/\n/g, ""), "base64")
-                .toString("utf8");
+        error.status = response.status;
+        error.githubData = data;
 
-            return res.status(200).json({
-                data: JSON.parse(text)
-            });
-        }
+        throw error;
+    }
 
-        // =========================
-        // POST / SIMPAN DATA
-        // =========================
-        if (req.method === "POST") {
-            if (!Array.isArray(req.body?.data)) {
-                return res.status(400).json({
-                    error: "Data harus berupa array."
-                });
-            }
+    return data;
+}
 
-            // Divisi hanya dibaca dari website utama
-            if (type === "divisi") {
-                return res.status(403).json({
-                    error: "Data divisi hanya dibaca dari website utama."
-                });
-            }
 
-            const content = Buffer
-                .from(
-                    JSON.stringify(req.body.data, null, 2) + "\n"
-                )
-                .toString("base64");
+// ==================================================
+// GET FILE DARI GITHUB
+// ==================================================
 
-            // Update file di GitHub
+async function getGithubFile(path) {
+    return await gh(
+        `/repos/${owner()}/${repo()}/contents/${path}?ref=main`
+    );
+}
+
+
+// ==================================================
+// BACA ISI JSON
+// ==================================================
+
+function parseGithubJson(file) {
+    const text = Buffer
+        .from(
+            file.content.replace(/\n/g, ""),
+            "base64"
+        )
+        .toString("utf8");
+
+    return JSON.parse(text);
+}
+
+
+// ==================================================
+// UPDATE FILE GITHUB
+// ==================================================
+
+async function updateGithubFile(
+    path,
+    data,
+    type
+) {
+    const content = Buffer
+        .from(
+            JSON.stringify(data, null, 2) + "\n"
+        )
+        .toString("base64");
+
+
+    // Coba maksimal 3 kali
+    // untuk menghindari masalah SHA berubah
+    for (let attempt = 1; attempt <= 3; attempt++) {
+
+        try {
+            // Ambil SHA TERBARU setiap percobaan
+            const file = await getGithubFile(path);
+
             const updated = await gh(
                 `/repos/${owner()}/${repo()}/contents/${path}`,
                 {
@@ -125,20 +128,172 @@ module.exports = async (req, res) => {
                 }
             );
 
+            return updated;
+
+        } catch (error) {
+
+            // Kalau SHA berubah,
+            // coba ambil SHA terbaru lagi
+            const isConflict =
+                error.status === 409 ||
+                String(error.message)
+                    .toLowerCase()
+                    .includes("sha") ||
+                String(error.message)
+                    .toLowerCase()
+                    .includes("conflict");
+
+            if (!isConflict || attempt === 3) {
+                throw error;
+            }
+
+            // Tunggu sebentar sebelum mencoba lagi
+            await new Promise(resolve => {
+                setTimeout(resolve, 500);
+            });
+        }
+    }
+}
+
+
+// ==================================================
+// MAIN API
+// ==================================================
+
+module.exports = async (req, res) => {
+
+    // ------------------------------------------------
+    // CEK LOGIN
+    // ------------------------------------------------
+
+    if (!valid(req)) {
+        return res.status(401).json({
+            error: "Belum login."
+        });
+    }
+
+
+    // ------------------------------------------------
+    // AMBIL TYPE
+    // ------------------------------------------------
+
+    const type =
+        req.query?.type ||
+        req.body?.type;
+
+
+    // ------------------------------------------------
+    // CEK TYPE
+    // ------------------------------------------------
+
+    if (!ALLOWED[type]) {
+        return res.status(400).json({
+            error: "Jenis data tidak valid."
+        });
+    }
+
+
+    // ------------------------------------------------
+    // CEK TOKEN
+    // ------------------------------------------------
+
+    if (!token()) {
+        return res.status(500).json({
+            error: "GITHUB_TOKEN belum diatur di Vercel."
+        });
+    }
+
+
+    try {
+
+        const path = ALLOWED[type];
+
+
+        // ==================================================
+        // GET
+        // ==================================================
+
+        if (req.method === "GET") {
+
+            const file =
+                await getGithubFile(path);
+
+            const data =
+                parseGithubJson(file);
+
             return res.status(200).json({
-                ok: true,
-                commit: updated.commit?.sha
+                data
             });
         }
 
-        // Method selain GET / POST
+
+        // ==================================================
+        // POST
+        // ==================================================
+
+        if (req.method === "POST") {
+
+            // Pastikan data berupa array
+            if (!Array.isArray(req.body?.data)) {
+                return res.status(400).json({
+                    error: "Data harus berupa array."
+                });
+            }
+
+
+            // Divisi tidak boleh diedit dari admin
+            if (type === "divisi") {
+                return res.status(403).json({
+                    error:
+                        "Data divisi hanya dibaca dari website utama."
+                });
+            }
+
+
+            // Data yang akan disimpan
+            const data = req.body.data;
+
+
+            // Update GitHub
+            const updated =
+                await updateGithubFile(
+                    path,
+                    data,
+                    type
+                );
+
+
+            return res.status(200).json({
+                ok: true,
+                commit:
+                    updated.commit?.sha || null
+            });
+        }
+
+
+        // ==================================================
+        // METHOD TIDAK DIIZINKAN
+        // ==================================================
+
         return res.status(405).json({
             error: "Method tidak diizinkan."
         });
 
-    } catch (e) {
-        return res.status(500).json({
-            error: e.message
+    } catch (error) {
+
+        console.error(
+            "API DATA ERROR:",
+            error
+        );
+
+        return res.status(
+            error.status || 500
+        ).json({
+            error:
+                error.message ||
+                "Terjadi kesalahan pada server.",
+            status:
+                error.status || 500
         });
     }
 };

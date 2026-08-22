@@ -10,6 +10,11 @@ const state = {
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 
+
+// ==================================================
+// HELPER
+// ==================================================
+
 const esc = s =>
     String(s ?? "").replace(
         /[&<>"']/g,
@@ -45,8 +50,13 @@ const statusLabel = s =>
 function msg(text, ok = false) {
     const el = $("#globalMsg");
 
+    if (!el) {
+        return;
+    }
+
     el.textContent = text;
-    el.className = "msg global " + (ok ? "ok" : "error");
+    el.className =
+        "msg global " + (ok ? "ok" : "error");
 
     clearTimeout(window.__msg);
 
@@ -62,22 +72,24 @@ function msg(text, ok = false) {
 // ==================================================
 
 async function api(url, opt = {}) {
-    const r = await fetch(url, {
+    const response = await fetch(url, {
         credentials: "include",
         ...opt
     });
 
-    let d = {};
+    let data = {};
 
     try {
-        d = await r.json();
+        data = await response.json();
     } catch {}
 
-    if (!r.ok) {
-        throw new Error(d.error || "Terjadi kesalahan");
+    if (!response.ok) {
+        throw new Error(
+            data.error || "Terjadi kesalahan"
+        );
     }
 
-    return d;
+    return data;
 }
 
 
@@ -88,28 +100,54 @@ async function api(url, opt = {}) {
 function setView(tab) {
     state.type = tab;
 
-    $$(".nav-item").forEach(x => {
-        x.classList.toggle(
+    $$(".nav-item").forEach(item => {
+        item.classList.toggle(
             "active",
-            x.dataset.tab === tab
+            item.dataset.tab === tab
         );
     });
 
-    $$(".tab-panel").forEach(x => {
-        x.hidden = true;
+    $$(".tab-panel").forEach(panel => {
+        panel.hidden = true;
     });
 
-    $(`#${tab}Tab`).hidden = false;
+    const target = $(`#${tab}Tab`);
+
+    if (target) {
+        target.hidden = false;
+    }
 
     const titles = {
-        dashboard: ["DASHBOARD", "Dashboard"],
-        proker: ["PROGRAM KERJA", "Program Kerja"],
-        informasi: ["KONTEN", "Berita & Informasi"],
-        galeri: ["DOKUMENTASI", "Galeri"]
+        dashboard: [
+            "DASHBOARD",
+            "Dashboard"
+        ],
+
+        proker: [
+            "PROGRAM KERJA",
+            "Program Kerja"
+        ],
+
+        informasi: [
+            "KONTEN",
+            "Berita & Informasi"
+        ],
+
+        galeri: [
+            "DOKUMENTASI",
+            "Galeri"
+        ]
     };
 
-    $("#pageEyebrow").textContent = titles[tab][0];
-    $("#pageTitle").textContent = titles[tab][1];
+    if (titles[tab]) {
+        $("#pageEyebrow").textContent =
+            titles[tab][0];
+
+        $("#pageTitle").textContent =
+            titles[tab][1];
+    }
+
+    state.query = "";
 
     if (tab !== "dashboard") {
         load(tab);
@@ -125,7 +163,9 @@ function setView(tab) {
 
 async function boot() {
     try {
-        await api("/api/data?type=proker");
+        await api(
+            "/api/data?type=proker"
+        );
 
         $("#loginView").hidden = true;
         $("#appView").hidden = false;
@@ -139,7 +179,12 @@ async function boot() {
 
         updateStats();
 
-    } catch {}
+    } catch (error) {
+        console.error(
+            "Boot error:",
+            error
+        );
+    }
 }
 
 
@@ -147,44 +192,59 @@ async function boot() {
 // LOGIN
 // ==================================================
 
-$("#loginForm").addEventListener("submit", async e => {
-    e.preventDefault();
+$("#loginForm").addEventListener(
+    "submit",
+    async e => {
+        e.preventDefault();
 
-    const m = $("#loginMsg");
+        const message = $("#loginMsg");
 
-    m.textContent = "Memeriksa...";
-    m.className = "msg";
+        message.textContent =
+            "Memeriksa...";
 
-    try {
-        await api("/api/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                password: $("#password").value
-            })
-        });
+        message.className = "msg";
 
-        $("#password").value = "";
+        try {
+            await api(
+                "/api/login",
+                {
+                    method: "POST",
 
-        $("#loginView").hidden = true;
-        $("#appView").hidden = false;
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
 
-        await Promise.all([
-            load("proker"),
-            load("informasi"),
-            load("galeri"),
-            loadDivisions()
-        ]);
+                    body: JSON.stringify({
+                        password:
+                            $("#password").value
+                    })
+                }
+            );
 
-        updateStats();
+            $("#password").value = "";
 
-    } catch (err) {
-        m.textContent = err.message;
-        m.className = "msg error";
+            $("#loginView").hidden = true;
+            $("#appView").hidden = false;
+
+            await Promise.all([
+                load("proker"),
+                load("informasi"),
+                load("galeri"),
+                loadDivisions()
+            ]);
+
+            updateStats();
+
+        } catch (error) {
+            message.textContent =
+                error.message;
+
+            message.className =
+                "msg error";
+        }
     }
-});
+);
 
 
 // ==================================================
@@ -192,10 +252,11 @@ $("#loginForm").addEventListener("submit", async e => {
 // ==================================================
 
 $("#togglePassword").onclick = () => {
-    const p = $("#password");
+    const password =
+        $("#password");
 
-    p.type =
-        p.type === "password"
+    password.type =
+        password.type === "password"
             ? "text"
             : "password";
 };
@@ -206,11 +267,19 @@ $("#togglePassword").onclick = () => {
 // ==================================================
 
 $("#logoutBtn").onclick = async () => {
-    await api("/api/login", {
-        method: "DELETE"
-    });
+    try {
+        await api(
+            "/api/login",
+            {
+                method: "DELETE"
+            }
+        );
 
-    location.reload();
+        location.reload();
+
+    } catch (error) {
+        msg(error.message);
+    }
 };
 
 
@@ -218,20 +287,25 @@ $("#logoutBtn").onclick = async () => {
 // NAVIGATION EVENTS
 // ==================================================
 
-$$(".nav-item").forEach(b => {
-    b.onclick = () => {
-        setView(b.dataset.tab);
-        $(".sidebar").classList.remove("open");
+$$(".nav-item").forEach(button => {
+    button.onclick = () => {
+        setView(button.dataset.tab);
+
+        $(".sidebar")
+            ?.classList
+            .remove("open");
     };
 });
 
 $("#mobileMenu").onclick = () => {
-    $(".sidebar").classList.toggle("open");
+    $(".sidebar")
+        ?.classList
+        .toggle("open");
 };
 
-$$("[data-go]").forEach(b => {
-    b.onclick = () => {
-        setView(b.dataset.go);
+$$("[data-go]").forEach(button => {
+    button.onclick = () => {
+        setView(button.dataset.go);
     };
 });
 
@@ -242,29 +316,58 @@ $$("[data-go]").forEach(b => {
 
 async function loadDivisions() {
     try {
-        const d = await api("/api/data?type=divisi");
+        const response =
+            await api(
+                "/api/data?type=divisi"
+            );
 
-        state.divisions = d.data || [];
+        state.divisions =
+            response.data || [];
 
-    } catch {
+    } catch (error) {
+        console.error(
+            "Load divisions error:",
+            error
+        );
+
         state.divisions = [];
     }
 }
+
 
 async function load(type) {
     if (type === "dashboard") {
         return;
     }
 
-    const d = await api(
-        "/api/data?type=" +
-        encodeURIComponent(type)
-    );
+    try {
+        const response =
+            await api(
+                "/api/data?type=" +
+                encodeURIComponent(type)
+            );
 
-    state.cache[type] = d.data || [];
-    state.data = state.cache[type];
+        state.cache[type] =
+            response.data || [];
 
-    render(type);
+        state.data =
+            state.cache[type];
+
+        render(type);
+
+    } catch (error) {
+        console.error(
+            `Load ${type} error:`,
+            error
+        );
+
+        state.cache[type] = [];
+        state.data = [];
+
+        render(type);
+
+        msg(error.message);
+    }
 }
 
 
@@ -273,34 +376,40 @@ async function load(type) {
 // ==================================================
 
 function updateStats() {
-    for (const [t, id] of [
+    for (const [type, id] of [
         ["proker", "statProker"],
         ["informasi", "statInformasi"],
         ["galeri", "statGaleri"]
     ]) {
-        $("#" + id).textContent =
-            (state.cache[t] || []).length;
+        const element = $("#" + id);
+
+        if (element) {
+            element.textContent =
+                (state.cache[type] || [])
+                    .length;
+        }
     }
 }
 
 
 // ==================================================
-// SEARCH / FILTER
+// SEARCH
 // ==================================================
 
 function filtered() {
-    const q = state.query
-        .toLowerCase()
-        .trim();
+    const query =
+        state.query
+            .toLowerCase()
+            .trim();
 
-    if (!q) {
+    if (!query) {
         return state.data;
     }
 
-    return state.data.filter(x =>
-        JSON.stringify(x)
+    return state.data.filter(item =>
+        JSON.stringify(item)
             .toLowerCase()
-            .includes(q)
+            .includes(query)
     );
 }
 
@@ -310,22 +419,32 @@ function filtered() {
 // ==================================================
 
 function render(type) {
-    const panel = $("#" + type + "Tab");
+    const panel =
+        $("#" + type + "Tab");
+
+    if (!panel) {
+        return;
+    }
+
     const list = filtered();
 
-    const add =
-        type === "proker"
-            ? "+ Tambah Proker"
-            : type === "informasi"
-                ? "+ Tambah Berita"
-                : "+ Tambah Galeri";
+    let title = "";
+    let addText = "";
 
-    const title =
-        type === "proker"
-            ? "Program Kerja"
-            : type === "informasi"
-                ? "Berita & Informasi"
-                : "Galeri";
+    if (type === "proker") {
+        title = "Program Kerja";
+        addText = "+ Tambah Proker";
+    }
+
+    if (type === "informasi") {
+        title = "Berita & Informasi";
+        addText = "+ Tambah Berita";
+    }
+
+    if (type === "galeri") {
+        title = "Galeri";
+        addText = "+ Tambah Galeri";
+    }
 
     panel.innerHTML = `
         <div class="toolbar">
@@ -333,6 +452,7 @@ function render(type) {
             <div>
                 <h2>
                     ${title}
+
                     <span class="muted">
                         (${state.data.length})
                     </span>
@@ -343,16 +463,17 @@ function render(type) {
 
                 <input
                     class="search"
-                    id="searchBox"
+                    id="searchBox-${type}"
                     placeholder="Cari..."
                     value="${esc(state.query)}"
                 >
 
                 <button
                     class="primary"
-                    id="addBtn"
+                    type="button"
+                    id="addBtn-${type}"
                 >
-                    ${add}
+                    ${addText}
                 </button>
 
             </div>
@@ -364,11 +485,13 @@ function render(type) {
                 ? `
                     <div class="grid">
                         ${list
-                            .map(x =>
+                            .map(item =>
                                 card(
                                     type,
-                                    x,
-                                    state.data.indexOf(x)
+                                    item,
+                                    state.data.indexOf(
+                                        item
+                                    )
                                 )
                             )
                             .join("")}
@@ -382,14 +505,34 @@ function render(type) {
         }
     `;
 
-    $("#searchBox").oninput = e => {
-        state.query = e.target.value;
-        render(type);
-    };
 
-    $("#addBtn").onclick = () => {
-        openForm(type);
-    };
+    // SEARCH KHUSUS PANEL INI
+    const searchBox =
+        panel.querySelector(
+            `#searchBox-${type}`
+        );
+
+    if (searchBox) {
+        searchBox.oninput = event => {
+            state.query =
+                event.target.value;
+
+            render(type);
+        };
+    }
+
+
+    // BUTTON KHUSUS PANEL INI
+    const addButton =
+        panel.querySelector(
+            `#addBtn-${type}`
+        );
+
+    if (addButton) {
+        addButton.onclick = () => {
+            openForm(type);
+        };
+    }
 }
 
 
@@ -397,23 +540,34 @@ function render(type) {
 // CARD
 // ==================================================
 
-function card(type, x, i) {
+function card(type, x, index) {
 
     if (type === "proker") {
         return `
             <article class="card">
 
                 <h3>
-                    ${esc(x.nama || "Tanpa nama")}
+                    ${esc(
+                        x.nama ||
+                        "Tanpa nama"
+                    )}
                 </h3>
 
                 <div class="meta">
-                    ${esc(x.kategori || "")}
+                    ${esc(
+                        x.kategori || ""
+                    )}
+
                     ·
-                    ${esc(x.divisi || "BEM FIK")}
+
+                    ${esc(
+                        x.divisi ||
+                        "BEM FIK"
+                    )}
                 </div>
 
                 <div class="meta">
+
                     <b>
                         ${esc(
                             x.statusLabel ||
@@ -423,9 +577,13 @@ function card(type, x, i) {
 
                     ${
                         x.periode
-                            ? " · " + esc(x.periode)
+                            ? " · " +
+                              esc(
+                                  x.periode
+                              )
                             : ""
                     }
+
                 </div>
 
                 <p>
@@ -438,11 +596,12 @@ function card(type, x, i) {
                     )}
                 </p>
 
-                ${actions(type, i)}
+                ${actions(type, index)}
 
             </article>
         `;
     }
+
 
     if (type === "informasi") {
         return `
@@ -453,23 +612,42 @@ function card(type, x, i) {
                         ? `
                             <img
                                 class="thumb"
-                                src="${esc(x.thumbnail)}"
-                                onerror="this.style.display='none'"
+                                src="${esc(
+                                    x.thumbnail
+                                )}"
+                                onerror="
+                                    this.style.display='none'
+                                "
                             >
                         `
                         : ""
                 }
 
                 <h3>
-                    ${esc(x.judul || "Tanpa judul")}
+                    ${esc(
+                        x.judul ||
+                        "Tanpa judul"
+                    )}
                 </h3>
 
                 <div class="meta">
-                    ${esc(x.kategori || "Berita")}
+                    ${esc(
+                        x.kategori ||
+                        "Berita"
+                    )}
+
                     ·
-                    ${esc(x.tanggal || "")}
+
+                    ${esc(
+                        x.tanggal || ""
+                    )}
+
                     ·
-                    ${esc(x.status || "draft")}
+
+                    ${esc(
+                        x.status ||
+                        "draft"
+                    )}
                 </div>
 
                 <p>
@@ -482,11 +660,12 @@ function card(type, x, i) {
                     )}
                 </p>
 
-                ${actions(type, i)}
+                ${actions(type, index)}
 
             </article>
         `;
     }
+
 
     return `
         <article class="card">
@@ -496,30 +675,55 @@ function card(type, x, i) {
                     ? `
                         <img
                             class="thumb"
-                            src="${esc(x.thumbnail)}"
-                            onerror="this.style.display='none'"
+                            src="${esc(
+                                x.thumbnail
+                            )}"
+                            onerror="
+                                this.style.display='none'
+                            "
                         >
                     `
                     : ""
             }
 
             <h3>
-                ${esc(x.judul || "Tanpa judul")}
+                ${esc(
+                    x.judul ||
+                    "Tanpa judul"
+                )}
             </h3>
 
             <div class="meta">
-                ${esc(x.kategori || "Dokumentasi")}
+                ${esc(
+                    x.kategori ||
+                    "Dokumentasi"
+                )}
+
                 ·
-                ${esc(x.tanggal || "")}
+
+                ${esc(
+                    x.tanggal || ""
+                )}
             </div>
 
             <p>
                 ${esc(
-                    (x.deskripsi || "").slice(0, 170)
+                    (
+                        x.deskripsi ||
+                        ""
+                    ).slice(0, 170)
                 )}
             </p>
 
-            ${actions(type, i)}
+            <div class="meta">
+                ${
+                    Array.isArray(x.gambar)
+                        ? `${x.gambar.length} foto`
+                        : "0 foto"
+                }
+            </div>
+
+            ${actions(type, index)}
 
         </article>
     `;
@@ -530,19 +734,21 @@ function card(type, x, i) {
 // ACTION BUTTONS
 // ==================================================
 
-function actions(type, i) {
+function actions(type, index) {
     return `
         <div class="actions">
 
             <button
-                onclick="openForm('${type}', ${i})"
+                type="button"
+                onclick="openForm('${type}', ${index})"
             >
                 Edit
             </button>
 
             <button
+                type="button"
                 class="danger"
-                onclick="removeItem('${type}', ${i})"
+                onclick="removeItem('${type}', ${index})"
             >
                 Hapus
             </button>
@@ -582,6 +788,7 @@ function input(
     `;
 }
 
+
 function textarea(
     label,
     key,
@@ -595,17 +802,20 @@ function textarea(
                 ${label}
             </label>
 
-            <textarea id="f_${key}">${esc(value)}</textarea>
+            <textarea id="f_${key}">${esc(
+                value
+            )}</textarea>
 
         </div>
     `;
 }
 
+
 function select(
     label,
     key,
     value,
-    opts,
+    options,
     full = false
 ) {
     return `
@@ -617,12 +827,13 @@ function select(
 
             <select id="f_${key}">
 
-                ${opts
+                ${options
                     .map(([v, t]) => `
                         <option
                             value="${esc(v)}"
                             ${
-                                String(v) === String(value)
+                                String(v) ===
+                                String(value)
                                     ? "selected"
                                     : ""
                             }
@@ -643,10 +854,11 @@ function select(
 // DIVISION OPTIONS
 // ==================================================
 
-function divisionOptions(value) {
-    const arr = state.divisions || [];
+function divisionOptions() {
+    const divisions =
+        state.divisions || [];
 
-    if (!arr.length) {
+    if (!divisions.length) {
         return [
             ["BEM FIK", "BEM FIK"],
             ["KOMINFO", "KOMINFO"],
@@ -656,29 +868,35 @@ function divisionOptions(value) {
         ];
     }
 
-    return arr.map(d => {
-        const v =
-            d.nama ||
-            d.name ||
-            d.slug ||
-            d.id;
+    return divisions.map(division => {
+
+        const value =
+            division.nama ||
+            division.name ||
+            division.slug ||
+            division.id;
 
         return [
-            String(v),
-            String(d.nama || d.name || v)
+            String(value),
+            String(
+                division.nama ||
+                division.name ||
+                value
+            )
         ];
     });
 }
 
 
 // ==================================================
-// UPLOAD FIELD
+// SINGLE IMAGE UPLOAD FIELD
 // ==================================================
 
 function uploadField(
     key,
     label,
-    current = ""
+    current = "",
+    help = "Upload menyimpan gambar ke repository BEM-FIK."
 ) {
     return `
         <div class="field full">
@@ -712,7 +930,7 @@ function uploadField(
             </div>
 
             <small class="muted">
-                Upload menyimpan gambar ke repository BEM-FIK.
+                ${help}
             </small>
 
         </div>
@@ -724,70 +942,109 @@ function uploadField(
 // OPEN FORM
 // ==================================================
 
-function openForm(type, index = null) {
-
+function openForm(
+    type,
+    index = null
+) {
     state.editing = index;
 
     const x =
         index === null
             ? {}
             : JSON.parse(
-                JSON.stringify(state.data[index])
+                JSON.stringify(
+                    state.data[index]
+                )
             );
 
     let body = "";
 
 
-    // ------------------------------------------------
-    // PROKER
-    // ------------------------------------------------
+    // ==================================================
+    // PROKER FORM
+    // ==================================================
 
     if (type === "proker") {
-        body = `
-            ${input("Nama Proker", "nama", x.nama)}
 
-            ${input("Slug", "slug", x.slug)}
+        body = `
+            ${input(
+                "Nama Proker",
+                "nama",
+                x.nama
+            )}
+
+            ${input(
+                "Slug",
+                "slug",
+                x.slug
+            )}
 
             ${input(
                 "Icon Remix",
                 "icon",
-                x.icon || "ri-flag-line"
+                x.icon ||
+                "ri-flag-line"
             )}
 
             ${select(
                 "Kategori",
                 "kategori",
-                x.kategori || "Program Utama",
+                x.kategori ||
+                "Program Utama",
                 [
-                    ["Program Utama", "Program Utama"],
-                    ["FIK Opportunity", "FIK Opportunity"],
-                    ["Aspirasi FIK", "Aspirasi FIK"],
-                    ["FIK Connect", "FIK Connect"]
+                    [
+                        "Program Utama",
+                        "Program Utama"
+                    ],
+                    [
+                        "FIK Opportunity",
+                        "FIK Opportunity"
+                    ],
+                    [
+                        "Aspirasi FIK",
+                        "Aspirasi FIK"
+                    ],
+                    [
+                        "FIK Connect",
+                        "FIK Connect"
+                    ]
                 ]
             )}
 
             ${select(
                 "Divisi",
                 "divisi",
-                x.divisi || "BEM FIK",
-                divisionOptions(x.divisi)
+                x.divisi ||
+                "BEM FIK",
+                divisionOptions()
             )}
 
             ${select(
                 "Status",
                 "status",
-                x.status || "direncanakan",
+                x.status ||
+                "direncanakan",
                 [
-                    ["direncanakan", "Direncanakan"],
-                    ["berjalan", "Sedang Berjalan"],
-                    ["selesai", "Selesai"]
+                    [
+                        "direncanakan",
+                        "Direncanakan"
+                    ],
+                    [
+                        "berjalan",
+                        "Sedang Berjalan"
+                    ],
+                    [
+                        "selesai",
+                        "Selesai"
+                    ]
                 ]
             )}
 
             ${input(
                 "Periode",
                 "periode",
-                x.periode || "2026"
+                x.periode ||
+                "2026"
             )}
 
             ${uploadField(
@@ -817,23 +1074,28 @@ function openForm(type, index = null) {
             ${textarea(
                 "Sasaran (1 per baris)",
                 "sasaran",
-                (x.sasaran || []).join("\n")
+                (
+                    x.sasaran || []
+                ).join("\n")
             )}
 
             ${textarea(
                 "Output (1 per baris)",
                 "output",
-                (x.output || []).join("\n")
+                (
+                    x.output || []
+                ).join("\n")
             )}
         `;
     }
 
 
-    // ------------------------------------------------
-    // INFORMASI
-    // ------------------------------------------------
+    // ==================================================
+    // INFORMASI FORM
+    // ==================================================
 
     if (type === "informasi") {
+
         body = `
             ${input(
                 "Judul",
@@ -850,13 +1112,29 @@ function openForm(type, index = null) {
             ${select(
                 "Kategori",
                 "kategori",
-                x.kategori || "Berita",
+                x.kategori ||
+                "Berita",
                 [
-                    ["Pengumuman", "Pengumuman"],
-                    ["Kegiatan", "Kegiatan"],
-                    ["Berita", "Berita"],
-                    ["Prestasi", "Prestasi"],
-                    ["Lainnya", "Lainnya"]
+                    [
+                        "Pengumuman",
+                        "Pengumuman"
+                    ],
+                    [
+                        "Kegiatan",
+                        "Kegiatan"
+                    ],
+                    [
+                        "Berita",
+                        "Berita"
+                    ],
+                    [
+                        "Prestasi",
+                        "Prestasi"
+                    ],
+                    [
+                        "Lainnya",
+                        "Lainnya"
+                    ]
                 ]
             )}
 
@@ -874,31 +1152,32 @@ function openForm(type, index = null) {
             ${input(
                 "Penulis",
                 "penulis",
-                x.penulis || "BEM FIK"
+                x.penulis ||
+                "BEM FIK"
             )}
 
             ${select(
                 "Status",
                 "status",
-                x.status || "publish",
+                x.status ||
+                "publish",
                 [
-                    ["publish", "Publish"],
-                    ["draft", "Draft"]
+                    [
+                        "publish",
+                        "Publish"
+                    ],
+                    [
+                        "draft",
+                        "Draft"
+                    ]
                 ]
             )}
 
             ${uploadField(
                 "thumbnail",
-                "Thumbnail",
-                x.thumbnail || ""
-            )}
-
-            ${uploadField(
-                "gambar",
-                "Gambar utama",
-                Array.isArray(x.gambar)
-                    ? x.gambar[0] || ""
-                    : x.gambar || ""
+                "Foto Sampul Berita",
+                x.thumbnail || "",
+                "Pilih satu foto sebagai sampul berita."
             )}
 
             ${textarea(
@@ -916,18 +1195,21 @@ function openForm(type, index = null) {
             ${input(
                 "Tags (pisahkan koma)",
                 "tags",
-                (x.tags || []).join(", "),
+                (
+                    x.tags || []
+                ).join(", "),
                 true
             )}
         `;
     }
 
 
-    // ------------------------------------------------
-    // GALERI
-    // ------------------------------------------------
+    // ==================================================
+    // GALERI FORM
+    // ==================================================
 
     if (type === "galeri") {
+
         body = `
             ${input(
                 "Judul",
@@ -938,13 +1220,29 @@ function openForm(type, index = null) {
             ${select(
                 "Kategori",
                 "kategori",
-                x.kategori || "Kegiatan",
+                x.kategori ||
+                "Kegiatan",
                 [
-                    ["Kegiatan", "Kegiatan"],
-                    ["Dokumentasi", "Dokumentasi"],
-                    ["POM", "POM"],
-                    ["PKKMB", "PKKMB"],
-                    ["Lainnya", "Lainnya"]
+                    [
+                        "Kegiatan",
+                        "Kegiatan"
+                    ],
+                    [
+                        "Dokumentasi",
+                        "Dokumentasi"
+                    ],
+                    [
+                        "POM",
+                        "POM"
+                    ],
+                    [
+                        "PKKMB",
+                        "PKKMB"
+                    ],
+                    [
+                        "Lainnya",
+                        "Lainnya"
+                    ]
                 ]
             )}
 
@@ -961,19 +1259,58 @@ function openForm(type, index = null) {
 
             ${uploadField(
                 "thumbnail",
-                "Thumbnail",
-                x.thumbnail || ""
+                "Foto Sampul Galeri",
+                x.thumbnail || "",
+                "Opsional. Jika kosong, foto pertama akan digunakan sebagai sampul."
             )}
 
-            ${textarea(
-                "Daftar gambar (1 path/URL per baris)",
-                "gambar",
-                (
+            <div class="field full">
+
+                <label>
+                    Foto Galeri
+                </label>
+
+                <input
+                    id="file_galeri"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                >
+
+                <small class="muted">
+                    Pilih banyak foto sekaligus.
+                    Jumlah foto tidak dibatasi.
+                    Maksimal 5 MB per foto.
+                </small>
+
+                <div
+                    id="galleryPreview"
+                    class="gallery-upload-preview"
+                ></div>
+
+            </div>
+
+            <div class="field full">
+
+                <label>
+                    Path / URL Foto
+                </label>
+
+                <textarea
+                    id="f_gambar"
+                    placeholder="Satu path/URL per baris"
+                >${esc(
                     Array.isArray(x.gambar)
-                        ? x.gambar
-                        : []
-                ).join("\n")
-            )}
+                        ? x.gambar.join("\n")
+                        : ""
+                )}</textarea>
+
+                <small class="muted">
+                    Foto yang berhasil diupload
+                    akan otomatis ditambahkan ke daftar.
+                </small>
+
+            </div>
 
             ${textarea(
                 "Deskripsi",
@@ -988,7 +1325,8 @@ function openForm(type, index = null) {
     // MODAL
     // ==================================================
 
-    const modal = document.createElement("div");
+    const modal =
+        document.createElement("div");
 
     modal.className = "modal";
     modal.id = "modal";
@@ -1015,6 +1353,7 @@ function openForm(type, index = null) {
                 </h2>
 
                 <button
+                    type="button"
                     class="secondary"
                     onclick="closeModal()"
                 >
@@ -1030,6 +1369,7 @@ function openForm(type, index = null) {
             <div class="form-actions">
 
                 <button
+                    type="button"
                     class="secondary"
                     onclick="closeModal()"
                 >
@@ -1037,6 +1377,7 @@ function openForm(type, index = null) {
                 </button>
 
                 <button
+                    type="button"
                     class="success"
                     onclick="saveItem('${type}')"
                 >
@@ -1051,37 +1392,356 @@ function openForm(type, index = null) {
     document.body.appendChild(modal);
 
 
-    // Auto slug proker
-    const name = $("#f_nama");
+    // ==================================================
+    // AUTO SLUG
+    // ==================================================
 
-    // Auto slug informasi
-    const judul = $("#f_judul");
+    const name =
+        $("#f_nama");
+
+    const judul =
+        $("#f_judul");
 
     if (name) {
         name.oninput = () => {
-            const s = $("#f_slug");
+
+            const slug =
+                $("#f_slug");
 
             if (
-                s &&
-                (!s.value || index === null)
+                slug &&
+                (
+                    !slug.value ||
+                    index === null
+                )
             ) {
-                s.value = slugify(name.value);
+                slug.value =
+                    slugify(
+                        name.value
+                    );
             }
         };
     }
 
     if (judul) {
         judul.oninput = () => {
-            const s = $("#f_slug");
+
+            const slug =
+                $("#f_slug");
 
             if (
-                s &&
-                (!s.value || index === null)
+                slug &&
+                (
+                    !slug.value ||
+                    index === null
+                )
             ) {
-                s.value = slugify(judul.value);
+                slug.value =
+                    slugify(
+                        judul.value
+                    );
             }
         };
     }
+
+
+    // ==================================================
+    // GALERI MULTI UPLOAD
+    // ==================================================
+
+    if (type === "galeri") {
+        setupGalleryUpload(x);
+    }
+}
+
+
+// ==================================================
+// GALERI UPLOAD SETUP
+// ==================================================
+
+function setupGalleryUpload(data) {
+
+    const input =
+        $("#file_galeri");
+
+    const preview =
+        $("#galleryPreview");
+
+    const textarea =
+        $("#f_gambar");
+
+    if (!input || !preview || !textarea) {
+        return;
+    }
+
+
+    // Data foto yang sudah ada
+    const galleryFiles = [];
+
+    if (Array.isArray(data.gambar)) {
+        data.gambar.forEach(path => {
+            galleryFiles.push({
+                path,
+                uploaded: true
+            });
+        });
+    }
+
+
+    function renderGalleryPreview() {
+
+        preview.innerHTML = "";
+
+        galleryFiles.forEach(
+            (item, index) => {
+
+                const box =
+                    document.createElement(
+                        "div"
+                    );
+
+                box.className =
+                    "gallery-upload-item";
+
+                box.innerHTML = `
+                    <div class="gallery-upload-image">
+
+                        <img
+                            src="${esc(item.path)}"
+                            onerror="
+                                this.style.display='none'
+                            "
+                        >
+
+                    </div>
+
+                    <div class="gallery-upload-name">
+                        ${esc(
+                            item.path
+                                .split("/")
+                                .pop()
+                        )}
+                    </div>
+
+                    <button
+                        type="button"
+                        class="danger"
+                        data-gallery-index="${index}"
+                    >
+                        Hapus
+                    </button>
+                `;
+
+                const removeButton =
+                    box.querySelector(
+                        "[data-gallery-index]"
+                    );
+
+                removeButton.onclick =
+                    () => {
+
+                        galleryFiles.splice(
+                            index,
+                            1
+                        );
+
+                        syncGalleryTextarea();
+                        renderGalleryPreview();
+                    };
+
+                preview.appendChild(box);
+            }
+        );
+    }
+
+
+    function syncGalleryTextarea() {
+
+        textarea.value =
+            galleryFiles
+                .map(item => item.path)
+                .filter(Boolean)
+                .join("\n");
+    }
+
+
+    input.onchange = async event => {
+
+        const files =
+            Array.from(
+                event.target.files || []
+            );
+
+        if (!files.length) {
+            return;
+        }
+
+
+        input.disabled = true;
+
+        try {
+
+            for (const file of files) {
+
+                if (
+                    file.size >
+                    5 * 1024 * 1024
+                ) {
+                    msg(
+                        `${file.name} lebih dari 5 MB. Foto dilewati.`
+                    );
+
+                    continue;
+                }
+
+                msg(
+                    `Mengupload ${file.name}...`
+                );
+
+                try {
+
+                    const path =
+                        await uploadGalleryFile(
+                            file
+                        );
+
+                    galleryFiles.push({
+                        path,
+                        uploaded: true
+                    });
+
+                    syncGalleryTextarea();
+                    renderGalleryPreview();
+
+                } catch (error) {
+
+                    msg(
+                        `Gagal upload ${file.name}: ${error.message}`
+                    );
+                }
+            }
+
+            msg(
+                `${files.length} foto selesai diproses.`,
+                true
+            );
+
+        } finally {
+            input.disabled = false;
+
+            // Reset input supaya file yang sama
+            // bisa dipilih lagi.
+            input.value = "";
+        }
+    };
+
+
+    textarea.oninput = () => {
+
+        const paths =
+            textarea.value
+                .split("\n")
+                .map(path => path.trim())
+                .filter(Boolean);
+
+        galleryFiles.length = 0;
+
+        paths.forEach(path => {
+            galleryFiles.push({
+                path,
+                uploaded: true
+            });
+        });
+
+        renderGalleryPreview();
+    };
+
+
+    renderGalleryPreview();
+}
+
+
+// ==================================================
+// UPLOAD SATU FILE GALERI
+// ==================================================
+
+async function uploadGalleryFile(file) {
+
+    const extension =
+        (
+            file.name
+                .split(".")
+                .pop() ||
+            "jpg"
+        )
+            .toLowerCase()
+            .replace(
+                /[^a-z0-9]/g,
+                ""
+            );
+
+    const safeName =
+        slugify(
+            file.name.replace(
+                /\.[^.]+$/,
+                ""
+            )
+        ) || "foto";
+
+    const path =
+        `assets/images/admin/${Date.now()}-${Math.random()
+            .toString(36)
+            .slice(2, 8)}-${safeName}.${extension}`;
+
+
+    const reader =
+        new FileReader();
+
+
+    const content =
+        await new Promise(
+            (resolve, reject) => {
+
+                reader.onload = () => {
+                    resolve(
+                        reader.result
+                    );
+                };
+
+                reader.onerror = () => {
+                    reject(
+                        new Error(
+                            "Gagal membaca file."
+                        )
+                    );
+                };
+
+                reader.readAsDataURL(file);
+            }
+        );
+
+
+    const response =
+        await api(
+            "/api/upload",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    path,
+                    content,
+                    mime: file.type
+                })
+            }
+        );
+
+
+    return response.path;
 }
 
 
@@ -1095,7 +1755,7 @@ function closeModal() {
 
 
 // ==================================================
-// UPLOAD IMAGE
+// SINGLE IMAGE UPLOAD
 // ==================================================
 
 async function uploadImage(key) {
@@ -1105,20 +1765,28 @@ async function uploadImage(key) {
             ?.files?.[0];
 
     if (!file) {
-        return msg("Pilih gambar dulu.");
+        return msg(
+            "Pilih gambar dulu."
+        );
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+
+    if (
+        file.size >
+        5 * 1024 * 1024
+    ) {
         return msg(
             "Ukuran gambar maksimal 5 MB."
         );
     }
 
-    const ext =
+
+    const extension =
         (
             file.name
                 .split(".")
-                .pop() || "jpg"
+                .pop() ||
+            "jpg"
         )
             .toLowerCase()
             .replace(
@@ -1126,7 +1794,8 @@ async function uploadImage(key) {
                 ""
             );
 
-    const safe =
+
+    const safeName =
         slugify(
             file.name.replace(
                 /\.[^.]+$/,
@@ -1134,43 +1803,67 @@ async function uploadImage(key) {
             )
         ) || "gambar";
 
-    const path =
-        `assets/images/admin/${Date.now()}-${safe}.${ext}`;
 
-    const reader = new FileReader();
+    const path =
+        `assets/images/admin/${Date.now()}-${safeName}.${extension}`;
+
+
+    const reader =
+        new FileReader();
+
 
     reader.onload = async () => {
 
         try {
-            msg("Mengupload gambar...");
 
-            const d = await api(
-                "/api/upload",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type":
-                            "application/json"
-                    },
-                    body: JSON.stringify({
-                        path,
-                        content: reader.result,
-                        mime: file.type
-                    })
-                }
+            msg(
+                "Mengupload gambar..."
             );
 
-            $("#f_" + key).value = d.path;
+
+            const response =
+                await api(
+                    "/api/upload",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            path,
+                            content:
+                                reader.result,
+                            mime: file.type
+                        })
+                    }
+                );
+
+
+            const field =
+                $("#f_" + key);
+
+            if (field) {
+                field.value =
+                    response.path;
+            }
+
 
             msg(
                 "Gambar berhasil diupload.",
                 true
             );
 
-        } catch (e) {
-            msg(e.message);
+        } catch (error) {
+
+            msg(
+                error.message
+            );
         }
     };
+
 
     reader.readAsDataURL(file);
 }
@@ -1182,47 +1875,61 @@ async function uploadImage(key) {
 
 async function saveItem(type) {
 
-    let x =
+    let item =
         state.editing === null
             ? {}
             : {
-                ...state.data[state.editing]
+                ...state.data[
+                    state.editing
+                ]
             };
 
-    const val = k =>
-        $("#f_" + k)?.value ?? "";
+
+    const val = key =>
+        $("#f_" + key)?.value ?? "";
 
 
-    // ------------------------------------------------
+    // ==================================================
     // PROKER
-    // ------------------------------------------------
+    // ==================================================
 
     if (type === "proker") {
 
-        Object.assign(x, {
-            nama: val("nama"),
+        Object.assign(item, {
+
+            nama:
+                val("nama"),
 
             slug:
                 val("slug") ||
-                slugify(val("nama")),
+                slugify(
+                    val("nama")
+                ),
 
             icon:
                 val("icon") ||
                 "ri-flag-line",
 
-            kategori: val("kategori"),
+            kategori:
+                val("kategori"),
 
-            divisi: val("divisi"),
+            divisi:
+                val("divisi"),
 
-            status: val("status"),
+            status:
+                val("status"),
 
             statusLabel:
-                statusLabel(val("status")),
+                statusLabel(
+                    val("status")
+                ),
 
             periode:
-                val("periode") || "2026",
+                val("periode") ||
+                "2026",
 
-            gambar: val("gambar"),
+            gambar:
+                val("gambar"),
 
             deskripsi:
                 val("deskripsi"),
@@ -1231,54 +1938,66 @@ async function saveItem(type) {
                 val("tujuan"),
 
             deskripsi_lengkap:
-                val("deskripsi_lengkap"),
+                val(
+                    "deskripsi_lengkap"
+                ),
 
             sasaran:
                 val("sasaran")
                     .split("\n")
-                    .map(s => s.trim())
+                    .map(s =>
+                        s.trim()
+                    )
                     .filter(Boolean),
 
             output:
                 val("output")
                     .split("\n")
-                    .map(s => s.trim())
+                    .map(s =>
+                        s.trim()
+                    )
                     .filter(Boolean),
 
             galeri:
-                x.galeri || []
+                item.galeri || []
         });
     }
 
 
-    // ------------------------------------------------
+    // ==================================================
     // INFORMASI
-    // ------------------------------------------------
+    // ==================================================
 
     if (type === "informasi") {
 
-        Object.assign(x, {
-            judul: val("judul"),
+        const thumbnail =
+            val("thumbnail");
+
+        Object.assign(item, {
+
+            judul:
+                val("judul"),
 
             slug:
                 val("slug") ||
-                slugify(val("judul")),
+                slugify(
+                    val("judul")
+                ),
 
-            kategori: val("kategori"),
+            kategori:
+                val("kategori"),
 
-            tanggal: val("tanggal"),
+            tanggal:
+                val("tanggal"),
 
             penulis:
                 val("penulis") ||
                 "BEM FIK",
 
-            thumbnail:
-                val("thumbnail"),
+            status:
+                val("status"),
 
-            gambar:
-                val("gambar")
-                    ? [val("gambar")]
-                    : [],
+            thumbnail,
 
             ringkasan:
                 val("ringkasan"),
@@ -1289,22 +2008,39 @@ async function saveItem(type) {
             tags:
                 val("tags")
                     .split(",")
-                    .map(s => s.trim())
-                    .filter(Boolean),
-
-            status:
-                val("status")
+                    .map(s =>
+                        s.trim()
+                    )
+                    .filter(Boolean)
         });
+
+
+        // Tetap pertahankan gambar lama
+        // kalau struktur data lama memilikinya.
+        if (Array.isArray(item.gambar)) {
+            item.gambar =
+                item.gambar;
+        }
     }
 
 
-    // ------------------------------------------------
+    // ==================================================
     // GALERI
-    // ------------------------------------------------
+    // ==================================================
 
     if (type === "galeri") {
 
-        Object.assign(x, {
+        const galleryPaths =
+            val("gambar")
+                .split("\n")
+                .map(path =>
+                    path.trim()
+                )
+                .filter(Boolean);
+
+
+        Object.assign(item, {
+
             judul:
                 val("judul"),
 
@@ -1318,58 +2054,69 @@ async function saveItem(type) {
                 val("thumbnail"),
 
             gambar:
-                val("gambar")
-                    .split("\n")
-                    .map(s => s.trim())
-                    .filter(Boolean),
+                galleryPaths,
 
             deskripsi:
                 val("deskripsi")
         });
+
+
+        // Jika thumbnail kosong,
+        // gunakan foto pertama.
+        if (
+            !item.thumbnail &&
+            item.gambar.length
+        ) {
+            item.thumbnail =
+                item.gambar[0];
+        }
     }
 
 
-    // ------------------------------------------------
+    // ==================================================
     // ID
-    // ------------------------------------------------
+    // ==================================================
 
     if (state.editing === null) {
-        x.id =
+
+        item.id =
             Math.max(
                 0,
                 ...state.data.map(
-                    a => Number(a.id) || 0
+                    data =>
+                        Number(data.id) ||
+                        0
                 )
             ) + 1;
     }
 
-    if (
-        type === "galeri" &&
-        !x.thumbnail &&
-        x.gambar?.[0]
-    ) {
-        x.thumbnail = x.gambar[0];
-    }
 
-
-    // ------------------------------------------------
+    // ==================================================
     // NEXT DATA
-    // ------------------------------------------------
+    // ==================================================
 
-    const next = [...state.data];
+    const next =
+        [...state.data];
+
 
     if (state.editing === null) {
-        next.push(x);
+        next.push(item);
     } else {
-        next[state.editing] = x;
+        next[state.editing] =
+            item;
     }
 
 
-    // ------------------------------------------------
+    // ==================================================
     // SAVE TO API
-    // ------------------------------------------------
+    // ==================================================
 
     try {
+
+        msg(
+            "Menyimpan data..."
+        );
+
 
         await api(
             "/api/data",
@@ -1388,8 +2135,13 @@ async function saveItem(type) {
             }
         );
 
-        state.cache[type] = next;
-        state.data = next;
+
+        state.cache[type] =
+            next;
+
+        state.data =
+            next;
+
 
         closeModal();
 
@@ -1397,13 +2149,22 @@ async function saveItem(type) {
 
         updateStats();
 
+
         msg(
             "Berhasil disimpan. Perubahan sedang diproses oleh Vercel.",
             true
         );
 
-    } catch (e) {
-        msg(e.message);
+    } catch (error) {
+
+        console.error(
+            "Save error:",
+            error
+        );
+
+        msg(
+            error.message
+        );
     }
 }
 
@@ -1412,7 +2173,10 @@ async function saveItem(type) {
 // REMOVE ITEM
 // ==================================================
 
-async function removeItem(type, index) {
+async function removeItem(
+    type,
+    index
+) {
 
     if (
         !confirm(
@@ -1422,12 +2186,20 @@ async function removeItem(type, index) {
         return;
     }
 
+
     const next =
         state.data.filter(
-            (_, i) => i !== index
+            (_, i) =>
+                i !== index
         );
 
+
     try {
+
+        msg(
+            "Menghapus data..."
+        );
+
 
         await api(
             "/api/data",
@@ -1446,19 +2218,34 @@ async function removeItem(type, index) {
             }
         );
 
-        state.cache[type] = next;
-        state.data = next;
+
+        state.cache[type] =
+            next;
+
+        state.data =
+            next;
+
 
         render(type);
+
         updateStats();
+
 
         msg(
             "Data berhasil dihapus.",
             true
         );
 
-    } catch (e) {
-        msg(e.message);
+    } catch (error) {
+
+        console.error(
+            "Delete error:",
+            error
+        );
+
+        msg(
+            error.message
+        );
     }
 }
 
